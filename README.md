@@ -46,6 +46,7 @@ The code reads these variables:
 | Variable | Required | Purpose |
 |---|---:|---|
 | `OPENAI_KEY` | For LLM stages | OpenAI API key |
+| `LLM_MODEL` | No | LLM evaluation model; defaults to `gpt-5-nano` |
 | `REWRITE_ARI_MODEL` | No | ARI rewriting model; defaults to `gpt-5-mini` |
 | `HF_HOME` | No | Hugging Face model cache |
 | `HF_HUB_CACHE` | No | Hugging Face Hub cache |
@@ -71,7 +72,6 @@ data/
 ├── Horizon2020_projects.parquet
 └── HorizonEurope_projects.parquet
 processing/
-├── cached/ARI_rewriting/
 ├── data/
 │   ├── training_data_final.parquet
 │   ├── final_dataset.xlsx
@@ -126,13 +126,24 @@ Change to the processing directory before running these stages:
 cd processing
 ```
 
-### 1. Rewrite ARIs
+### 1. Prepare rewritten ARIs
 
-```bash
-uv run python ari_rewriting.py
-```
+ARI rewriting is a preprocessing step used to standardise the language and
+structure of the ARIs before semantic matching. Raw ARIs vary considerably in
+style, length and emphasis: some are concise research questions, while others
+contain extensive legal, administrative or policy background. Rewriting
+converts them into a consistent research-oriented format while retaining their
+substantive details, reducing the influence of formatting and unusually
+structured outliers on retrieval.
 
-This uses `gpt-5-mini` by default to create structured ARI text and enrichment fields. Responses are saved in `cached/ARI_rewriting/`, making the stage resumable. The rewritten-field table published on Zenodo can be used instead when regeneration is not required.
+The released Zenodo assets already include the completed output of this step as
+`../data/ARIdataset_20260512_rewrittenFields.parquet`. Training and inference
+read that table directly.
+
+`ari_rewriting.py` is retained for researchers who want to understand or rerun
+the original OpenAI-based rewriting process. Its cache is an implementation
+detail used to resume interrupted rewriting runs; it is not distributed or
+consumed by the released training and inference stages.
 
 ### 2. Retrieve and rerank candidate projects
 

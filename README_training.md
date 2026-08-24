@@ -16,11 +16,12 @@ The numbered stages communicate through files under `processing/data/`; they do 
 Place these source tables under the repository-root `data/` directory:
 
 - `ARIdataset_20260512.parquet`
+- `ARIdataset_20260512_rewrittenFields.parquet`
 - `GTR_projects_after_2015-10-31.parquet`
 - `Horizon2020_projects.parquet`
 - `HorizonEurope_projects.parquet`
 
-Copy `processing/.env.example` to `processing/.env`. LLM stages require `OPENAI_KEY`; cache locations are configured with `REWRITE_ARI_CACHE` and `LLM_LABELING_CACHE`.
+Copy `processing/.env.example` to `processing/.env`. LLM stages require `OPENAI_KEY`. `REWRITE_ARI_CACHE` is used only by `ari_rewriting.py`; `training_02` uses `LLM_LABELING_CACHE` for resumable labelling.
 
 Pseudonymised completed annotation spreadsheets for Annotators A–E are published on Zenodo. Place them under `processing/data/llm_human_validation/evaluated/` using the filenames expected by `training_05_analyse_human_annotations.ipynb`.
 
@@ -28,22 +29,25 @@ Pseudonymised completed annotation spreadsheets for Annotators A–E are publish
 
 ### Step 0 — ARI rewriting
 
-**File:** `ari_rewriting.py`
+ARI rewriting standardises the language and structure of the ARIs before
+semantic matching. It reduces variation caused by differences in length,
+formatting and emphasis, including ARIs containing extensive legal,
+administrative or policy background, while retaining substantive details.
 
-Rewrites the raw ARI title and background into structured text for semantic matching, adding research questions, tags, COFOG categories, SDGs and suggested methodologies. It uses `gpt-5-mini` by default and stores resumable batches under `cached/ARI_rewriting/`.
+The released workflow uses the completed rewritten table installed from
+Zenodo:
 
-```bash
-uv run --extra gpu --frozen python ari_rewriting.py
-```
+`../data/ARIdataset_20260512_rewrittenFields.parquet`
 
-Input: `../data/ARIdataset_20260512.parquet`  
-Output: `cached/ARI_rewriting/batch_*.txt`
+`ari_rewriting.py` contains the original OpenAI-based rewriting process. Its
+cache supports interrupted rewriting runs but is not distributed or used by
+the released training and inference stages.
 
 ### Step 1 — Candidate-pair generation
 
 **Notebook:** `training_01_create_candidate_pairs.ipynb`
 
-Loads the three project datasets and rewritten ARIs, encodes them with the base `thenlper/gte-large` model and retrieves the 512 nearest projects per ARI with FAISS.
+Loads the three project datasets and the published rewritten-ARI table, encodes them with the base `thenlper/gte-large` model and retrieves the 512 nearest projects per ARI with FAISS.
 
 Output: `data/candidates_per_ari.parquet`
 
