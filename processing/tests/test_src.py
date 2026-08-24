@@ -119,3 +119,40 @@ def test_encode_texts_batches_and_preserves_shape():
 def test_encode_texts_rejects_empty_input():
     with pytest.raises(ValueError):
         encode_texts(MockModel(), [])
+
+
+def test_load_aris_uses_published_rewritten_parquet(tmp_path, monkeypatch):
+    import pandas as pd
+    import inference_01_run_pipeline as pipeline
+
+    processing_dir = tmp_path / "processing"
+    data_dir = tmp_path / "data"
+    processing_dir.mkdir()
+    data_dir.mkdir()
+
+    raw_path = data_dir / "ARIdataset_20260512.parquet"
+    rewritten_path = (
+        data_dir / "ARIdataset_20260512_rewrittenFields.parquet"
+    )
+
+    pd.DataFrame({
+        "engage_db_id": [6379],
+    }).to_parquet(raw_path)
+
+    pd.DataFrame({
+        "engage_db_id": ["6379"],
+        "rewritten_title": ["Test title"],
+        "rewritten_background": ["Test background"],
+        "research_questions": [["Test question?"]],
+        "tags": [["test-tag"]],
+        "methodologies": [["test-method"]],
+    }).to_parquet(rewritten_path)
+
+    monkeypatch.chdir(processing_dir)
+    monkeypatch.setattr(pipeline, "ARI_PATH", str(raw_path))
+
+    result = pipeline.load_aris()
+
+    assert len(result) == 1
+    assert result.iloc[0]["research_questions"] == ["Test question?"]
+    assert "Test question?" in result.iloc[0]["ari_text"]

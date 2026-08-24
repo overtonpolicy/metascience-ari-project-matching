@@ -149,22 +149,47 @@ def load_aris():
     ari_df = pd.read_parquet(ARI_PATH)
     ari_df['engage_db_id'] = ari_df['engage_db_id'].astype(str)
 
-    # Load rewritten ARIs
-    cached_data = {}
-    for cache_file in REWRITE_ARI_CACHE_DIR.glob("batch_*.txt"):
-        try:
-            with open(cache_file, 'r', encoding='utf-8') as f:
-                batch_data = json.load(f)
-                for ari in batch_data:
-                    ari_id = str(ari['id'])
-                    cached_data[ari_id] = ari
-        except Exception as e:
-            print(f"  ⚠️ Error reading {cache_file}: {e}")
+    # Prefer the published rewritten-fields table installed from Zenodo.
+    rewritten_path = Path(
+        "../data/ARIdataset_20260512_rewrittenFields.parquet"
+    )
 
-    rewritten_df = pd.DataFrame.from_dict(cached_data, orient='index')
-    rewritten_df = rewritten_df.rename(columns={'id': 'engage_db_id'})
-    rewritten_df['engage_db_id'] = rewritten_df['engage_db_id'].astype(str)
-    rewritten_df = rewritten_df.reset_index(drop=True)
+    if rewritten_path.is_file():
+        rewritten_df = pd.read_parquet(rewritten_path)
+        rewritten_df["engage_db_id"] = (
+            rewritten_df["engage_db_id"].astype(str)
+        )
+        rewritten_df = rewritten_df.reset_index(drop=True)
+        print(
+            f"  ✓ Loaded rewritten ARIs from {rewritten_path}: "
+            f"{len(rewritten_df):,}"
+        )
+    else:
+        # Load rewritten ARIs
+        cached_data = {}
+        for cache_file in REWRITE_ARI_CACHE_DIR.glob("batch_*.txt"):
+            try:
+                with open(cache_file, 'r', encoding='utf-8') as f:
+                    batch_data = json.load(f)
+                    for ari in batch_data:
+                        ari_id = str(ari['id'])
+                        cached_data[ari_id] = ari
+            except Exception as e:
+                print(f"  ⚠️ Error reading {cache_file}: {e}")
+
+        rewritten_df = pd.DataFrame.from_dict(cached_data, orient='index')
+        rewritten_df = rewritten_df.rename(columns={'id': 'engage_db_id'})
+        rewritten_df['engage_db_id'] = rewritten_df['engage_db_id'].astype(str)
+        rewritten_df = rewritten_df.reset_index(drop=True)
+
+
+    # Parquet list columns deserialize as NumPy arrays.
+    for column in ["research_questions", "tags", "methodologies"]:
+        rewritten_df[column] = rewritten_df[column].apply(
+            lambda value: value.tolist()
+            if isinstance(value, np.ndarray)
+            else value
+        )
 
     # Merge
     ari_df = ari_df.merge(rewritten_df, on='engage_db_id')
