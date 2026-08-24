@@ -75,6 +75,15 @@ processing/
 ├── data/
 │   ├── training_data_final.parquet
 │   ├── final_dataset.xlsx
+│   ├── llm_human_validation/
+│   │   ├── set_human_20260209.xlsx
+│   │   ├── set_human_20260304.csv
+│   │   └── evaluated/
+│   │       ├── set_human_20260209_annotator_a.xlsx
+│   │       ├── set_human_20260209_annotator_b.xlsx
+│   │       ├── set_human_20260209_annotator_c.xlsx
+│   │       ├── set_human_20260209_annotator_d.xlsx
+│   │       └── set_human_20260209_annotator_e.xlsx
 │   └── production_labeling/
 │       └── final_dataset_clean.parquet
 └── models/

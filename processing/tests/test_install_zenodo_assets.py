@@ -64,6 +64,23 @@ def test_installs_release_files_at_expected_paths(tmp_path):
             assert (repo_root / "processing/models" / model_name / required_file).is_file()
 
 
+def test_verify_only_allows_existing_assets(tmp_path):
+    download_dir = tmp_path / "download"
+    repo_root = tmp_path / "repo"
+    download_dir.mkdir()
+    repo_root.mkdir()
+    create_release(download_dir)
+    create_repo(repo_root)
+
+    target = repo_root / next(iter(installer.DATASET_TARGETS.values()))
+    target.parent.mkdir(parents=True)
+    target.write_bytes(b"existing")
+
+    installer.install(download_dir, repo_root, verify_only=True)
+
+    assert target.read_bytes() == b"existing"
+
+
 def test_refuses_to_overwrite_existing_asset(tmp_path):
     download_dir = tmp_path / "download"
     repo_root = tmp_path / "repo"

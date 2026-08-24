@@ -23,7 +23,7 @@ Place these source tables under the repository-root `data/` directory:
 
 Copy `processing/.env.example` to `processing/.env`. LLM stages require `OPENAI_KEY`. `REWRITE_ARI_CACHE` is used only by `ari_rewriting.py`; `training_02` uses `LLM_LABELING_CACHE` for resumable labelling.
 
-Pseudonymised completed annotation spreadsheets for Annotators A–E are published on Zenodo. Place them under `processing/data/llm_human_validation/evaluated/` using the filenames expected by `training_05_analyse_human_annotations.ipynb`.
+Pseudonymised completed annotation spreadsheets for Annotators A–E are published on Zenodo. The Zenodo asset installer places them under `processing/data/llm_human_validation/evaluated/` using the filenames expected by `training_05_analyse_human_annotations.ipynb`.
 
 ## Pipeline stages
 

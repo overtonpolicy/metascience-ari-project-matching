@@ -49,6 +49,27 @@ DATASET_TARGETS = {
         "processing/data/production_labeling/final_dataset_clean.parquet"
     ),
     "final_dataset.xlsx": Path("processing/data/final_dataset.xlsx"),
+    "human_validation/set_human_20260209.xlsx": Path(
+        "processing/data/llm_human_validation/set_human_20260209.xlsx"
+    ),
+    "human_validation/set_human_20260209_a.xlsx": Path(
+        "processing/data/llm_human_validation/evaluated/set_human_20260209_annotator_a.xlsx"
+    ),
+    "human_validation/set_human_20260209_b.xlsx": Path(
+        "processing/data/llm_human_validation/evaluated/set_human_20260209_annotator_b.xlsx"
+    ),
+    "human_validation/set_human_20260209_c.xlsx": Path(
+        "processing/data/llm_human_validation/evaluated/set_human_20260209_annotator_c.xlsx"
+    ),
+    "human_validation/set_human_20260209_d.xlsx": Path(
+        "processing/data/llm_human_validation/evaluated/set_human_20260209_annotator_d.xlsx"
+    ),
+    "human_validation/set_human_20260209_e.xlsx": Path(
+        "processing/data/llm_human_validation/evaluated/set_human_20260209_annotator_e.xlsx"
+    ),
+    "human_validation/set_human_20260304.csv": Path(
+        "processing/data/llm_human_validation/set_human_20260304.csv"
+    ),
 }
 
 MODEL_ARCHIVES = {
@@ -155,9 +176,14 @@ def inspect_dataset_archive(path: Path) -> dict[str, zipfile.ZipInfo]:
             if member.is_dir():
                 continue
             member_path = PurePosixPath(member.filename)
-            if len(member_path.parts) != 2:
+            if len(member_path.parts) < 2:
                 raise InstallError(f"Unexpected dataset archive member: {member.filename}")
-            files[member_path.name] = member
+            relative_path = PurePosixPath(*member_path.parts[1:]).as_posix()
+            if relative_path in files:
+                raise InstallError(
+                    f"Duplicate dataset archive member: {relative_path}"
+                )
+            files[relative_path] = member
 
     expected = set(DATASET_TARGETS)
     actual = set(files)
@@ -213,12 +239,6 @@ def preflight(repo_root: Path, download_dir: Path) -> None:
     for archive_name, model_name in MODEL_ARCHIVES.items():
         inspect_model_archive(download_dir / archive_name, model_name)
 
-    existing = existing_destinations(repo_root)
-    if existing:
-        formatted = "\n".join(f"  - {path}" for path in existing)
-        raise InstallError(
-            "Refusing to overwrite existing release assets:\n" + formatted
-        )
 
 
 def extract_dataset(download_dir: Path, stage_root: Path) -> None:
@@ -267,6 +287,13 @@ def install(download_dir: Path, repo_root: Path, verify_only: bool = False) -> N
     if verify_only:
         print("Verification complete; no files were installed.")
         return
+
+    existing = existing_destinations(repo_root)
+    if existing:
+        formatted = "\n".join(f"  - {path}" for path in existing)
+        raise InstallError(
+            "Refusing to overwrite existing release assets:\n" + formatted
+        )
 
     with tempfile.TemporaryDirectory(prefix=".zenodo-assets-", dir=repo_root) as temporary:
         stage_root = Path(temporary)
