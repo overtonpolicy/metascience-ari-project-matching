@@ -6,34 +6,50 @@ The source tables contain 4,951 ARIs and 165,212 project records. The final rele
 
 The datasets and fine-tuned models are published separately on Zenodo: **[Zenodo record — add link on publication]**.
 
-## Platform support
+## Supported environment
 
-The primary and supported environment is a Linux server with an NVIDIA CUDA GPU. This is the environment in which the pipeline is developed and run.
+This release supports one configuration: a Linux x86-64 server with a working
+NVIDIA GPU and CUDA-compatible driver. The production reranker requires GPU
+acceleration, and the pipeline does not provide a CPU fallback.
 
-- **Linux + NVIDIA CUDA GPU:** supported. Required for the production reranker.
-- **Mac (Apple Silicon):** partial. Harvesting and analysis work, but the reranker requires CUDA and does not run on MPS.
-- **Windows:** not supported or tested.
-
-Anything other than Linux with an NVIDIA GPU will require adapting the pipeline. The production reranker pass processes about 990,000 candidate pairs and takes approximately 20 hours on an RTX 4000 with 62 GB RAM.
+The code and models may be adapted for CPU execution, but that configuration
+has not been implemented or tested and would be substantially slower,
+particularly during reranking. Users are welcome to make such adaptations for
+their own purposes, but CPU execution and other platforms are outside the
+supported scope of this release. This repository is provided as a standalone
+research release and is not under active maintenance.
 
 ## Installation
 
-The project uses Python 3.11 and [uv](https://docs.astral.sh/uv/) for dependency management. From the repository root:
+The project uses Python 3.11 and [uv](https://docs.astral.sh/uv/) for dependency
+management. Install `uv` first if it is not already available:
 
 ```bash
-uv sync --extra gpu
-uv run python scripts/check_gpu_environment.py
+curl -LsSf https://astral.sh/uv/install.sh | sh
 ```
 
-The environment check verifies Python, PyTorch/CUDA, FlashAttention2 and FAISS GPU support, and exits non-zero if any check fails. Building `flash-attn` requires a compatible local CUDA toolchain.
-
-For harvesting or analysis on a machine without CUDA, install the base environment instead:
+From the repository root, create the locked GPU environment and activate it:
 
 ```bash
-uv sync
+uv sync --locked --extra gpu
+source .venv/bin/activate
 ```
 
-If a CPU-only analysis needs FAISS, use `uv sync --extra cpu`. Choose either the `cpu` or `gpu` extra, not both.
+`uv sync` creates the repository's `.venv` automatically. Once it is activated,
+the remaining commands in this README use the familiar `python3` and `jupyter`
+commands rather than `uv run`.
+
+Confirm that the activated interpreter and GPU dependencies work:
+
+```bash
+which python3
+python3 --version
+python3 scripts/check_gpu_environment.py
+```
+
+The environment check verifies Python, PyTorch/CUDA, FlashAttention2 and FAISS
+GPU support, and exits non-zero if any check fails. The GPU dependencies are
+pinned to CUDA 12.8 builds and require a compatible NVIDIA driver.
 
 Create the processing environment file:
 
@@ -93,16 +109,37 @@ processing/
 
 ### Install the Zenodo assets automatically
 
-Download the three ZIP archives and `SHA256SUMS.txt` from the Zenodo record into one directory. From the repository root, run:
+Download the three ZIP archives from the Zenodo record into a single directory.
+The directory passed to the installer must contain these three files directly:
 
-```bash
-python3 scripts/install_zenodo_assets.py /path/to/zenodo-download
+```text
+zenodo-download/
+├── gte-large-finetuned-metascience-v1.zip
+├── reranker-finetuned-metascience-v1.zip
+└── metascience-ari-project-matching-datasets-v1.0.0.zip
 ```
 
-The installer verifies the published SHA-256 checksums and ZIP integrity, validates the release contents, and places every dataset and model at the paths shown above. It does not overwrite existing assets. To check a download without installing it, use:
+Keep the filenames unchanged and do not extract the archives manually. Pass the
+directory containing all three ZIP files, rather than the path to an individual
+ZIP archive. For example, from the repository root:
 
 ```bash
-python3 scripts/install_zenodo_assets.py /path/to/zenodo-download --verify-only
+python3 scripts/install_zenodo_assets.py \
+  ~/Downloads/metascience-ari-project-matching-zenodo-v1.0.0
+```
+
+If `SHA256SUMS.txt` is also present in the directory, the installer verifies the
+published SHA-256 checksums. If it is absent, the installer prints a warning and
+continues with ZIP-integrity and release-content checks. The Zenodo `README.md`
+is not required by the installer. The installer places every dataset and model
+at the paths shown above and does not overwrite existing assets.
+
+To check the archives without installing them, use:
+
+```bash
+python3 scripts/install_zenodo_assets.py \
+  ~/Downloads/metascience-ari-project-matching-zenodo-v1.0.0 \
+  --verify-only
 ```
 
 ## Harvesting project data
@@ -110,9 +147,9 @@ python3 scripts/install_zenodo_assets.py /path/to/zenodo-download --verify-only
 Run the harvesters from the repository root:
 
 ```bash
-uv run python data_harvesting/harvesters/harvest_gtr.py
-uv run python data_harvesting/harvesters/harvest_horizon2020.py
-uv run python data_harvesting/harvesters/harvest_horizoneurope.py
+python3 data_harvesting/harvesters/harvest_gtr.py
+python3 data_harvesting/harvesters/harvest_horizon2020.py
+python3 data_harvesting/harvesters/harvest_horizoneurope.py
 ```
 
 Outputs are written to `data/`:
@@ -157,7 +194,7 @@ consumed by the released training and inference stages.
 ### 2. Retrieve and rerank candidate projects
 
 ```bash
-uv run python inference_01_run_pipeline.py
+python3 inference_01_run_pipeline.py
 ```
 
 This stage:
@@ -166,17 +203,29 @@ This stage:
 2. retrieves the top 500 projects per ARI with FAISS; and
 3. scores candidate pairs with `reranker-finetuned-metascience-v1`.
 
-It writes candidate and volume-analysis files to `data/production_volume_analysis/`. The reranker is CUDA-only in this pipeline.
+It writes candidate and volume-analysis files to
+`data/production_volume_analysis/`. This is a long-running, computationally
+intensive stage, and the reranker requires the supported NVIDIA GPU/CUDA
+environment.
 
 ### 3. Evaluate and clean matches
 
-Start Jupyter from `processing/` and run the notebook in order:
+The LLM evaluation is the final production stage. It requires a valid
+`OPENAI_KEY` in `processing/.env` and makes paid calls to the OpenAI API. Review
+the model and concurrency settings at the beginning of the notebook before a
+full run.
+
+Start Jupyter from `processing/`:
 
 ```bash
-uv run jupyter lab
+jupyter lab
 ```
 
-Open `inference_02_llm_evaluation.ipynb`. It sends pairs with reranker score at least 0.75 to `gpt-5-nano`, labels alignment, geographical scope and contribution type, then retains matches with alignment at least 2.
+Open `inference_02_llm_evaluation.ipynb` and run its cells from top to bottom.
+The notebook takes the top 200 reranked candidates per ARI, sends pairs with a
+reranker score of at least 0.75 to `gpt-5-nano`, and labels alignment,
+geographical scope and contribution type. It then retains matches with an
+alignment score of at least 2 and adds the published ARI enrichment fields.
 
 The main outputs are:
 
@@ -184,18 +233,14 @@ The main outputs are:
 - `data/production_labeling/final_dataset_clean.parquet` — cleaned release table; and
 - `data/final_dataset.xlsx` — ARIs, Projects and Matches worksheets.
 
-LLM responses are cached under `data/production_labeling/cache/`, so the notebook can resume after interruption.
+LLM responses are cached under `data/production_labeling/cache/`, so rerunning
+the notebook reuses completed labels and can resume after an interruption.
 
 ## Training
 
-The numbered notebooks reproduce candidate generation, LLM labelling, human validation, model fine-tuning and threshold selection. Run Jupyter from `processing/`:
-
-```bash
-cd processing
-uv run jupyter lab
-```
-
-Run `training_01` through `training_11` in numerical order, using the persisted files described in [README_training.md](README_training.md). `training_06` and `training_09` are designed for Google Colab with an A100 GPU. The final labelled training table is included in the Zenodo datasets archive.
+Model training and fine-tuning are documented separately in
+[README_training.md](README_training.md). They are not required to run
+inference with the models released on Zenodo.
 
 ## Published artefacts
 
