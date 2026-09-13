@@ -2,9 +2,11 @@
 
 This repository contains the pipeline used to match UK government Areas of Research Interest (ARIs) to publicly funded research projects from UKRI Gateway to Research, Horizon 2020 and Horizon Europe.
 
-The source tables contain 4,951 ARIs and 165,212 project records. The final release contains 249,667 retained matches involving 4,634 ARIs and 35,264 projects. ARIs use `engage_db_id` as their primary identifier and are sourced from Overton Engage and the official public ARI database at <https://ari.org.uk/>.
+The source tables contain 4,951 ARIs and 165,212 project records. The final ARI–project dataset contains 249,667 retained matches involving 4,634 ARIs and 35,264 projects. ARIs use `engage_db_id` as their primary identifier and are sourced from Overton Engage and the official public ARI database at <https://ari.org.uk/>.
 
 The datasets and fine-tuned models are published separately on Zenodo: **[Zenodo record — add link on publication]**.
+
+We also generated an additional dataset matching UK-associated publications from OpenAlex to UK government Areas of Research Interest (ARIs), following a similar methodology using proprietary models. The resulting ARI–publication match dataset is available on Zenodo alongside the ARI–project datasets. The public export contains 21 columns and omits abstracts, internal reranker scores and display colours; readers can use the DOIs and OpenAlex IDs to access the source material.
 
 ## Supported environment
 
@@ -244,13 +246,17 @@ inference with the models released on Zenodo.
 
 ## Published artefacts
 
-The Zenodo record contains three archives:
+The Zenodo record contains three ARI–project archives:
 
 - `metascience-ari-project-matching-datasets-v1.0.0.zip` — the two ARI tables, three harvested project tables, labelled training data and final match outputs;
 - `gte-large-finetuned-metascience-v1.zip` — the fine-tuned embedding model; and
 - `reranker-finetuned-metascience-v1.zip` — the fine-tuned reranking model.
 
-The record also includes a detailed `README.md` and archive checksums. The three harvested project tables are included so the matching pipeline can be rerun without repeating the source harvests.
+The separate `publications_dataset_public.parquet` is for standalone analysis and is not used by any repository script. The installer handles only the ARI–project datasets and models in the three ZIP archives: it does not install, extract or verify the publication Parquet. Installation works whether or not the publication file is downloaded, including when `SHA256SUMS.txt` lists it.
+
+`SHA256SUMS.txt` covers the release files except itself. When all listed files are downloaded, run `sha256sum -c SHA256SUMS.txt` on Linux from the download directory to verify them all. For the three ZIPs alone, use the installer’s `--verify-only` command above. A companion `publication_metadata.json`, if supplied, records the publication export’s schema, counts and structural checks.
+
+The record also includes a detailed `README.md`. The three harvested project tables are included so the matching pipeline can be rerun without repeating the source harvests.
 
 The LLM caches and other intermediate processing artefacts are not included; the pipeline regenerates them.
 
@@ -274,7 +280,8 @@ Code in this repository is licensed under the [MIT License](LICENSE), copyright 
 Data in the Zenodo record is licensed under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). Source data retains its own attribution requirements:
 
 - UKRI Gateway to Research data: Open Government Licence;
-- CORDIS data: CC BY; and
+- CORDIS data: CC BY;
+- Publication metadata: OpenAlex; and
 - ARI records: Overton Engage and the official public ARI database at <https://ari.org.uk/>.
 
 The two fine-tuned models derive from `thenlper/gte-large` and `Alibaba-NLP/gte-reranker-modernbert-base`; the Zenodo record identifies the base models and Apache 2.0 licence.
