@@ -288,4 +288,4 @@ The two fine-tuned models derive from `thenlper/gte-large` and `Alibaba-NLP/gte-
 
 ## Citation
 
-Please cite the Zenodo dataset record using the citation shown on its record page. Replace this section with the final DOI citation when the record is published.
+Please cite the datasets and models using the citation provided on the Zenodo record: https://doi.org/10.5281/zenodo.22086134
